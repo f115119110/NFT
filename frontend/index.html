@@ -163,8 +163,10 @@ const S = {
 /* ---------- wallet ---------- */
 async function connect() {
   if (!window.ethereum) { msg($('topMsg'), '找不到錢包（請安裝 MetaMask）。你仍可用「檢視任一地址」只讀模式。', 'err'); return; }
+  msg($('topMsg'), '請在錢包確認連線…', 'info');
   const bp = new ethers.BrowserProvider(window.ethereum);
   await bp.send('eth_requestAccounts', []);
+  $('topMsg').innerHTML = '';
   let net = await bp.getNetwork();
   if (net.chainId !== SEPOLIA) {
     try { await bp.send('wallet_switchEthereumChain', [{ chainId: '0xaa36a7' }]); }
@@ -174,6 +176,7 @@ async function connect() {
   S.signer = await bp2.getSigner();
   S.account = await S.signer.getAddress();
   S.viewing = S.account;
+  $('peek').value = '';
   $('connect').textContent = short(S.account);
   $('net').textContent = 'Sepolia';
   window.ethereum.on?.('accountsChanged', () => location.reload());
@@ -360,6 +363,7 @@ function renderSupport() {
     if (!needWallet($('supOut'))) return;
     const text = `KicksClub Support\nAddress: ${S.account}\nIssued: ${new Date().toISOString()}\nTopic: ${$('supTxt').value.trim() || '(none)'}`;
     try {
+      msg($('supOut'), '請在錢包簽名（不花 gas）…', 'info');
       const sig = await S.signer.signMessage(text);
       const cert = btoa(unescape(encodeURIComponent(JSON.stringify({ kind: 'support', message: text, signature: sig }))));
       $('supOut').innerHTML = `<div class="msg ok">憑證已產生。把下面這串貼到客服對話（或你的客服系統）：</div><pre id="supCert">${cert}</pre><button class="ghost" id="supCopy">複製</button>`;
@@ -381,6 +385,7 @@ function renderLounge() {
     const nonce = crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
     const text = `KicksClub Lounge Ticket\nAddress: ${S.account}\nExpires: ${exp}\nNonce: ${nonce}`;
     try {
+      msg($('loOut'), '請在錢包簽名（不花 gas）…', 'info');
       const sig = await S.signer.signMessage(text);
       const cert = btoa(unescape(encodeURIComponent(JSON.stringify({ kind: 'lounge', message: text, signature: sig }))));
       $('loOut').innerHTML = `<div class="msg ok">入場券有效至 ${new Date(exp).toLocaleTimeString()}</div><pre>${cert}</pre><button class="ghost" id="loCopy">複製</button>`;
@@ -476,6 +481,8 @@ $('saveCfg').onclick = () => {
 $('aPass').value = S.cfg.pass || ''; $('aDrop').value = S.cfg.drop || ''; $('aVote').value = S.cfg.vote || '';
 if (S.cfg.pass) $('cfgBox').open = false;
 refresh();
+// 已授權過的網站：自動連線，不必再按一次
+window.ethereum?.request({ method: 'eth_accounts' }).then(a => { if (a.length) connect(); }).catch(() => {});
 </script>
 </body>
 </html>
