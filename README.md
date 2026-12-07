@@ -7,6 +7,16 @@
 | `contracts/KicksClub.sol` | 3 個合約：`KicksPass`（會員 NFT）、`KicksDrop`（會員優先預購 / 隱藏賣場）、`KicksVote`（設計投票 + 銷售分潤） |
 | `frontend/index.html` | 單檔網頁：連錢包 → 自動偵測 Pass 等級 → 開啟隱藏賣場 / 投票 / VIP 客服 / 休息室入場券 / 店員驗證 / 品牌後台 |
 
+## 已部署的合約（Sepolia 測試網）
+
+| 合約 | 地址 |
+|---|---|
+| KicksPass（會員 NFT，含 Pro/Legend 付費購買） | `0xBfF71dD645e20FBd78cd8CDDBa881B2137C9a9c7` |
+| KicksDrop（會員優先預購 / 隱藏賣場） | `0x4641408Dd19f93407E5fc4544bfA46aFa96661c0` |
+| KicksVote（設計投票 / 分潤） | `0xCB5c1d9A46A4829C33398D3ef4Ed10545D405906` |
+
+`frontend/index.html` 已預設這三個地址。取得 Pass：Rookie 免費自領（每地址一次）；Pro 0.01 ETH（上限 300）、Legend 0.05 ETH（上限 100）可在網頁「購買會員等級」直接購買，價格可由 owner 調整。
+
 ## 一、在 Remix 部署合約（Sepolia）
 
 1. 準備：MetaMask 切到 **Sepolia**，錢包裡要有一點測試 ETH（Sepolia faucet 領取）。

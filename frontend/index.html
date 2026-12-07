@@ -161,8 +161,14 @@ const fmtTime = t => Number(t) ? new Date(Number(t) * 1000).toLocaleString() : '
 const eth = v => ethers.formatEther(v);
 const msg = (el, text, kind = 'info') => { el.innerHTML = `<div class="msg ${kind}">${esc(text)}</div>`; };
 
+// 預設為已部署在 Sepolia 的合約（含 Pro/Legend 付費購買）；仍可在上方設定欄改成自己的
+const DEFAULT_CFG = {
+  pass: '0xBfF71dD645e20FBd78cd8CDDBa881B2137C9a9c7',
+  drop: '0x4641408Dd19f93407E5fc4544bfA46aFa96661c0',
+  vote: '0xCB5c1d9A46A4829C33398D3ef4Ed10545D405906'
+};
 const S = {
-  cfg: JSON.parse(localStorage.getItem('kicks-cfg') || '{}'),
+  cfg: JSON.parse(localStorage.getItem('kicks-cfg-v2') || 'null') || DEFAULT_CFG,
   readProv: new ethers.JsonRpcProvider(READ_RPC, 11155111, { staticNetwork: true }),
   signer: null, account: null, viewing: null, tier: 0, passes: [], isOwner: false,
   c: {}  // contracts (read)
@@ -512,7 +518,7 @@ $('peekBtn').onclick = () => {
 };
 $('saveCfg').onclick = () => {
   S.cfg = { pass: $('aPass').value.trim(), drop: $('aDrop').value.trim(), vote: $('aVote').value.trim() };
-  localStorage.setItem('kicks-cfg', JSON.stringify(S.cfg));
+  localStorage.setItem('kicks-cfg-v2', JSON.stringify(S.cfg));
   $('cfgBox').open = false; refresh();
 };
 $('aPass').value = S.cfg.pass || ''; $('aDrop').value = S.cfg.drop || ''; $('aVote').value = S.cfg.vote || '';
