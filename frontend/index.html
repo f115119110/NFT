@@ -80,6 +80,8 @@
     <div id="topMsg"></div>
   </div>
 
+  <div class="card" id="buyCard"></div>
+
   <div class="tabs" id="tabs">
     <button data-t="store" class="on">🛍 隱藏版賣場</button>
     <button data-t="vote">🗳 設計投票 / 分潤</button>
@@ -116,7 +118,13 @@ const PASS_ABI = [
   'function passesOf(address) view returns (uint256[] ids,uint8[] tiers)',
   'function tokenURI(uint256) view returns (string)',
   'function totalSupply() view returns (uint256)',
-  'function mintedAt(uint256) view returns (uint64)'
+  'function mintedAt(uint256) view returns (uint64)',
+  'function price(uint8) view returns (uint256)',
+  'function saleMinted(uint8) view returns (uint256)',
+  'function saleCap(uint8) view returns (uint256)',
+  'function buy(uint8 tier) payable returns (uint256)',
+  'function setPrice(uint8 tier,uint256 newPrice)',
+  'function withdraw(address to)'
 ];
 const DROP_T = 'tuple(string name,uint256 price,uint32 supply,uint32 sold,uint8 minTier,uint8 maxPerWallet,uint64 vipStart,uint64 stagger,uint64 publicStart,bool active)';
 const DROP_ABI = [
@@ -254,7 +262,30 @@ $('tabs').addEventListener('click', e => {
   TABS.forEach(x => $('p-' + x).classList.toggle('hide', x !== t));
 });
 
-function renderAll() { renderStore(); renderVote(); renderSupport(); renderLounge(); renderVerify(); renderAdmin(); }
+function renderAll() { renderBuy(); renderStore(); renderVote(); renderSupport(); renderLounge(); renderVerify(); renderAdmin(); }
+
+/* ---------- 購買會員等級 ---------- */
+async function renderBuy() {
+  const el = $('buyCard');
+  if (!S.c.pass) { el.innerHTML = ''; return; }
+  let html = '<h2>購買會員等級</h2><div class="mut">Pro / Legend 可直接付費購買（Rookie 免費領取）。等級越高，預購開搶越早、投票票權越大。</div><div class="row" style="margin-top:10px">';
+  for (const t of [2, 3]) {
+    let price = 0n, sold = 0n, cap = 0n;
+    try { [price, sold, cap] = await Promise.all([S.c.pass.price(t), S.c.pass.saleMinted(t), S.c.pass.saleCap(t)]); } catch {}
+    const off = price === 0n, out = sold >= cap;
+    html += `<div style="border:1px solid var(--line);border-radius:12px;padding:12px"><span class="pill t${t}">${TIER[t]}</span>
+      <div style="margin:8px 0;font-size:18px;font-weight:700">${off ? '未開賣' : eth(price) + ' ETH'}</div>
+      <div class="mut">已售 ${sold}/${cap}</div>
+      <div style="margin-top:8px"><button data-buy-tier="${t}" ${off || out || !S.signer ? 'disabled' : ''}>${out ? '已售完' : (S.signer ? '購買' : '請先連接錢包')}</button></div></div>`;
+  }
+  el.innerHTML = html + '</div><div id="buyMsg"></div>';
+  el.querySelectorAll('[data-buy-tier]').forEach(b => b.onclick = async () => {
+    const t = Number(b.dataset.buyTier), m = $('buyMsg');
+    if (!needWallet(m)) return;
+    const price = await S.c.pass.price(t);
+    tx(m, '購買 ' + TIER[t], () => S.c.pass.buy(t, { value: price }));
+  });
+}
 
 /* ---------- 隱藏版賣場 ---------- */
 async function renderStore() {
@@ -452,6 +483,10 @@ function renderAdmin() {
     <div><label>提案編號（需已結算）</label><input id="rId" value="0"></div>
     <div><label>金額 (ETH)</label><input id="rAmt" value="0.01"></div></div>
     <div style="margin-top:10px"><button id="adRev">存入</button></div><div id="adM4"></div></div>
+  <div class="card"><h2>Pass 販售設定 (KicksPass)</h2><div class="row">
+    <div><label>等級</label><select id="spTier"><option value="2">Pro</option><option value="3">Legend</option></select></div>
+    <div><label>新價格 (ETH，0 = 暫停販售)</label><input id="spPrice" value="0.01"></div></div>
+    <div style="margin-top:10px;display:flex;gap:8px"><button id="spSet">設定價格</button><button class="ghost" id="spWd">提領 Pass 銷售收入</button></div><div id="adM6"></div></div>
   <div class="card"><h2>提領預購款</h2><div style="margin-top:10px"><button id="adWd">提領到我的錢包</button></div><div id="adM5"></div></div>`;
   const ts = id => { const v = $(id).value; return v ? BigInt(Math.floor(Date.parse(v) / 1000)) : 0n; };
   $('adMint').onclick = () => tx($('adM1'), '發放', () => S.c.pass.ownerMint($('adTo').value.trim(), Number($('adTier').value)));
@@ -462,6 +497,8 @@ function renderAdmin() {
   $('adProp').onclick = () => tx($('adM3'), '建立提案', () => S.c.vote.createProposal(
     $('pTitle').value, $('pOpts').value.split('\n').map(s => s.trim()).filter(Boolean), 0n, ts('pEnd')));
   $('adRev').onclick = () => tx($('adM4'), '存入分潤', () => S.c.vote.depositRevenue($('rId').value, { value: ethers.parseEther($('rAmt').value) }));
+  $('spSet').onclick = () => tx($('adM6'), '設定價格', () => S.c.pass.setPrice(Number($('spTier').value), ethers.parseEther($('spPrice').value)));
+  $('spWd').onclick = () => tx($('adM6'), '提領 Pass 收入', () => S.c.pass.withdraw(S.account));
   $('adWd').onclick = () => tx($('adM5'), '提領', () => S.c.drop.withdraw(S.account));
 }
 

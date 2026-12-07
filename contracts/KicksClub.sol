@@ -26,7 +26,7 @@ import {Base64} from "@openzeppelin/contracts@5.1.0/utils/Base64.sol";
                             KicksPass
 //////////////////////////////////////////////////////////////*/
 
-contract KicksPass is ERC721Enumerable, Ownable {
+contract KicksPass is ERC721Enumerable, Ownable, ReentrancyGuard {
     using Strings for uint256;
 
     uint8 public constant ROOKIE = 1;
@@ -43,10 +43,22 @@ contract KicksPass is ERC721Enumerable, Ownable {
     mapping(uint256 => uint64) public mintedAt;
     mapping(address => bool) public hasPublicMinted;
 
+    /// 付費販售：tier => 價格 (wei)、已售出數量、可售名額
+    mapping(uint8 => uint256) public price;
+    mapping(uint8 => uint256) public saleMinted;
+    mapping(uint8 => uint256) public saleCap;
+
     event PassMinted(address indexed to, uint256 indexed tokenId, uint8 tier);
     event TierChanged(uint256 indexed tokenId, uint8 tier);
+    event PriceChanged(uint8 indexed tier, uint256 price);
 
-    constructor() ERC721("Kicks Club Pass", "KICKS") Ownable(msg.sender) {}
+    constructor() ERC721("Kicks Club Pass", "KICKS") Ownable(msg.sender) {
+        // 預設測試網價格；名額為可付費購買的上限（owner 空投不佔名額）
+        price[PRO] = 0.01 ether;
+        price[LEGEND] = 0.05 ether;
+        saleCap[PRO] = 300;
+        saleCap[LEGEND] = 100;
+    }
 
     /*---------------------------- mint ----------------------------*/
 
@@ -57,7 +69,29 @@ contract KicksPass is ERC721Enumerable, Ownable {
         return _mintPass(msg.sender, ROOKIE);
     }
 
-    /// 品牌空投 / 發放給核心會員
+    /// 付費購買 Pro / Legend。價格由品牌設定（0 = 暫不開賣），付款全額進合約，由 owner 提領。
+    function buy(uint8 tier) external payable nonReentrant returns (uint256) {
+        require(tier == PRO || tier == LEGEND, "tier not for sale");
+        uint256 p = price[tier];
+        require(p > 0, "not for sale");
+        require(msg.value == p, "wrong payment");
+        require(saleMinted[tier] < saleCap[tier], "tier sold out");
+        saleMinted[tier] += 1;
+        return _mintPass(msg.sender, tier);
+    }
+
+    function setPrice(uint8 tier, uint256 newPrice) external onlyOwner {
+        require(tier == PRO || tier == LEGEND, "tier not for sale");
+        price[tier] = newPrice;
+        emit PriceChanged(tier, newPrice);
+    }
+
+    function withdraw(address payable to) external onlyOwner {
+        (bool ok,) = to.call{value: address(this).balance}("");
+        require(ok, "withdraw failed");
+    }
+
+    /// 品牌空投 / 發放給核心會員（不受付費名額限制）
     function ownerMint(address to, uint8 tier) external onlyOwner returns (uint256) {
         return _mintPass(to, tier);
     }
