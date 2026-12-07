@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kicks Club · 代幣門控會員專區 (Sepolia)</title>
+<style>
+  :root{--bg:#0b0b0f;--card:#15151c;--line:#26262f;--txt:#eceef3;--mut:#8b8fa0;--acc:#f5b301;--ok:#22c55e;--bad:#ef4444;--pro:#8b5cf6}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.55 system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif}
+  header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b0b0fee;backdrop-filter:blur(8px);z-index:5;flex-wrap:wrap}
+  h1{font-size:18px;margin:0;letter-spacing:.5px}
+  h1 span{color:var(--acc)}
+  main{max-width:980px;margin:0 auto;padding:22px}
+  button{background:var(--acc);color:#111;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;font-size:14px}
+  button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,select,textarea{background:#0f0f15;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 10px;font:inherit;width:100%}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+  .row{display:flex;gap:14px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:200px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 16px}
+  .tabs button{background:transparent;color:var(--mut);border:1px solid var(--line)}
+  .tabs button.on{background:var(--acc);color:#111;border-color:var(--acc)}
+  .pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700}
+  .t0{background:#2a2a35;color:var(--mut)}.t1{background:#16331f;color:var(--ok)}.t2{background:#2a2050;color:#b69cff}.t3{background:#3a2d05;color:var(--acc)}
+  .lock{border:1px dashed var(--line);border-radius:12px;padding:26px;text-align:center;color:var(--mut)}
+  .mut{color:var(--mut);font-size:13px}
+  .passes{display:flex;gap:10px;flex-wrap:wrap}
+  .passes img{width:120px;border-radius:10px;border:1px solid var(--line)}
+  .bar{height:8px;background:#0f0f15;border-radius:6px;overflow:hidden;margin-top:4px}
+  .bar>i{display:block;height:100%;background:var(--acc)}
+  pre,.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px;word-break:break-all;white-space:pre-wrap}
+  .msg{padding:10px 12px;border-radius:8px;margin-top:10px;font-size:13px}
+  .msg.ok{background:#10281a;color:#7be3a0}.msg.err{background:#331414;color:#ff9a9a}.msg.info{background:#17202e;color:#9cc4ff}
+  details summary{cursor:pointer;color:var(--mut)}
+  h2{font-size:16px;margin:0 0 6px}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>👟 KICKS <span>CLUB</span> <span class="mut" style="font-weight:400">· 代幣門控專區</span></h1>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span id="net" class="mut"></span>
+    <button id="connect">連接錢包</button>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <details id="cfgBox" open>
+      <summary>合約設定（部署完成後把地址貼在這裡，會存在瀏覽器）</summary>
+      <div class="row">
+        <div><label>KicksPass 地址</label><input id="aPass" placeholder="0x…"></div>
+        <div><label>KicksDrop 地址</label><input id="aDrop" placeholder="0x…"></div>
+        <div><label>KicksVote 地址</label><input id="aVote" placeholder="0x…"></div>
+      </div>
+      <div style="margin-top:10px"><button id="saveCfg">儲存並載入</button></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <h2>我的會員身分</h2>
+        <div id="who" class="mut">尚未連接錢包。你也可以在右邊輸入任何地址，只讀檢視（不需錢包）。</div>
+        <div id="tierLine" style="margin:8px 0"></div>
+        <div id="passes" class="passes"></div>
+        <div style="margin-top:12px"><button id="mintBtn" class="hide">免費領取 Rookie Pass（測試網）</button></div>
+      </div>
+      <div>
+        <h2>檢視任一地址</h2>
+        <input id="peek" placeholder="貼上錢包地址 0x…">
+        <div style="margin-top:8px"><button class="ghost" id="peekBtn">以此地址檢視</button></div>
+        <div class="mut" style="margin-top:8px">門控只看「這個地址持有什麼 NFT」，不需要姓名、Email 或任何個資。</div>
+      </div>
+    </div>
+    <div id="topMsg"></div>
+  </div>
+
+  <div class="tabs" id="tabs">
+    <button data-t="store" class="on">🛍 隱藏版賣場</button>
+    <button data-t="vote">🗳 設計投票 / 分潤</button>
+    <button data-t="support">💬 VIP 客服</button>
+    <button data-t="lounge">🎟 VIP 休息室</button>
+    <button data-t="verify">🔍 店員驗證</button>
+    <button data-t="admin" id="adminTab" class="hide">⚙ 品牌後台</button>
+  </div>
+
+  <section id="p-store"></section>
+  <section id="p-vote" class="hide"></section>
+  <section id="p-support" class="hide"></section>
+  <section id="p-lounge" class="hide"></section>
+  <section id="p-verify" class="hide"></section>
+  <section id="p-admin" class="hide"></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+const { ethers } = window;
+const SEPOLIA = 11155111n;
+const READ_RPC = 'https://ethereum-sepolia-rpc.publicnode.com';
+const TIER = ['無 Pass', 'Rookie', 'Pro', 'Legend'];
+const REQ = { support: 2, lounge: 2 }; // 客服 / 休息室 需要的最低等級
+
+const PASS_ABI = [
+  'function owner() view returns (address)',
+  'function publicMintOpen() view returns (bool)',
+  'function hasPublicMinted(address) view returns (bool)',
+  'function publicMint() returns (uint256)',
+  'function ownerMint(address to,uint8 tier) returns (uint256)',
+  'function setTier(uint256 tokenId,uint8 tier)',
+  'function highestTier(address) view returns (uint8)',
+  'function passesOf(address) view returns (uint256[] ids,uint8[] tiers)',
+  'function tokenURI(uint256) view returns (string)',
+  'function totalSupply() view returns (uint256)',
+  'function mintedAt(uint256) view returns (uint64)'
+];
+const DROP_T = 'tuple(string name,uint256 price,uint32 supply,uint32 sold,uint8 minTier,uint8 maxPerWallet,uint64 vipStart,uint64 stagger,uint64 publicStart,bool active)';
+const DROP_ABI = [
+  'function owner() view returns (address)',
+  'function dropCount() view returns (uint256)',
+  `function getDrop(uint256) view returns (${DROP_T})`,
+  'function startTimeFor(uint256,address) view returns (uint64)',
+  'function bought(uint256,address) view returns (uint32)',
+  'function preorder(uint256 id,uint32 qty) payable returns (uint256)',
+  'function createDrop(tuple(string name,uint256 price,uint32 supply,uint8 minTier,uint8 maxPerWallet,uint64 vipStart,uint64 stagger,uint64 publicStart) init) returns (uint256)',
+  'function setActive(uint256,bool)',
+  'function withdraw(address to)'
+];
+const PROP_T = 'tuple(string title,uint64 snapshot,uint64 start,uint64 end,uint8 optionCount,bool finalized,uint8 winner,uint256 pool)';
+const VOTE_ABI = [
+  'function owner() view returns (address)',
+  'function proposalCount() view returns (uint256)',
+  `function getProposal(uint256) view returns (${PROP_T})`,
+  'function getOptions(uint256) view returns (string[])',
+  'function getTallies(uint256) view returns (uint256[])',
+  'function tokenVoted(uint256,uint256) view returns (bool)',
+  'function claimable(uint256,address) view returns (uint256)',
+  'function createProposal(string title,string[] options,uint64 startTime,uint64 endTime) returns (uint256)',
+  'function vote(uint256 id,uint8 option,uint256[] tokenIds)',
+  'function finalize(uint256 id)',
+  'function depositRevenue(uint256 id) payable',
+  'function claim(uint256 id)'
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = a => a.slice(0, 6) + '…' + a.slice(-4);
+const fmtTime = t => Number(t) ? new Date(Number(t) * 1000).toLocaleString() : '—';
+const eth = v => ethers.formatEther(v);
+const msg = (el, text, kind = 'info') => { el.innerHTML = `<div class="msg ${kind}">${esc(text)}</div>`; };
+
+const S = {
+  cfg: JSON.parse(localStorage.getItem('kicks-cfg') || '{}'),
+  readProv: new ethers.JsonRpcProvider(READ_RPC, 11155111, { staticNetwork: true }),
+  signer: null, account: null, viewing: null, tier: 0, passes: [], isOwner: false,
+  c: {}  // contracts (read)
+};
+
+/* ---------- wallet ---------- */
+async function connect() {
+  if (!window.ethereum) { msg($('topMsg'), '找不到錢包（請安裝 MetaMask）。你仍可用「檢視任一地址」只讀模式。', 'err'); return; }
+  const bp = new ethers.BrowserProvider(window.ethereum);
+  await bp.send('eth_requestAccounts', []);
+  let net = await bp.getNetwork();
+  if (net.chainId !== SEPOLIA) {
+    try { await bp.send('wallet_switchEthereumChain', [{ chainId: '0xaa36a7' }]); }
+    catch (e) { msg($('topMsg'), '請把錢包切換到 Sepolia 測試網。', 'err'); return; }
+  }
+  const bp2 = new ethers.BrowserProvider(window.ethereum);
+  S.signer = await bp2.getSigner();
+  S.account = await S.signer.getAddress();
+  S.viewing = S.account;
+  $('connect').textContent = short(S.account);
+  $('net').textContent = 'Sepolia';
+  window.ethereum.on?.('accountsChanged', () => location.reload());
+  window.ethereum.on?.('chainChanged', () => location.reload());
+  await refresh();
+}
+
+function contracts() {
+  const runner = S.signer || S.readProv;
+  const mk = (k, abi) => S.cfg[k] && ethers.isAddress(S.cfg[k]) ? new ethers.Contract(S.cfg[k], abi, runner) : null;
+  S.c = { pass: mk('pass', PASS_ABI), drop: mk('drop', DROP_ABI), vote: mk('vote', VOTE_ABI) };
+}
+
+/* ---------- identity / gating ---------- */
+async function refresh() {
+  contracts();
+  $('tierLine').innerHTML = ''; $('passes').innerHTML = '';
+  $('mintBtn').classList.add('hide');
+  S.tier = 0; S.passes = []; S.isOwner = false;
+  if (!S.c.pass) {
+    $('who').textContent = '請先在上方填入合約地址。';
+    renderAll(); return;
+  }
+  const addr = S.viewing;
+  if (!addr) { $('who').textContent = '請連接錢包或輸入要檢視的地址。'; renderAll(); return; }
+  $('who').innerHTML = `地址 <span class="mono">${esc(addr)}</span>${S.account ? '' : '（只讀檢視）'}`;
+  try {
+    const [t, p] = await Promise.all([S.c.pass.highestTier(addr), S.c.pass.passesOf(addr)]);
+    S.tier = Number(t);
+    S.passes = p.ids.map((id, i) => ({ id, tier: Number(p.tiers[i]) }));
+    $('tierLine').innerHTML = `等級：<span class="pill t${S.tier}">${TIER[S.tier]}</span> <span class="mut">持有 ${S.passes.length} 張 Pass</span>`;
+    const imgs = await Promise.all(S.passes.slice(0, 12).map(async p => {
+      try {
+        const j = JSON.parse(atob((await S.c.pass.tokenURI(p.id)).split(',')[1]));
+        return `<img title="Pass #${p.id}" src="${esc(j.image)}">`;
+      } catch { return ''; }
+    }));
+    $('passes').innerHTML = imgs.join('');
+    if (S.account && S.account === addr) {
+      const [open, done] = await Promise.all([S.c.pass.publicMintOpen(), S.c.pass.hasPublicMinted(addr)]);
+      if (open && !done) $('mintBtn').classList.remove('hide');
+      const owners = await Promise.all([S.c.pass.owner(), S.c.drop?.owner(), S.c.vote?.owner()]);
+      S.isOwner = owners.some(o => o && o.toLowerCase() === addr.toLowerCase());
+    }
+  } catch (e) {
+    msg($('topMsg'), '讀取鏈上資料失敗：' + (e.shortMessage || e.message) + '（地址是否填對、是否部署在 Sepolia？）', 'err');
+  }
+  $('adminTab').classList.toggle('hide', !S.isOwner);
+  renderAll();
+}
+
+function gate(minTier, inner) {
+  if (S.tier >= minTier && S.tier > 0) return inner();
+  return `<div class="lock">🔒 需要持有 <b>${TIER[minTier]}</b> 以上的 Kicks Pass 才能進入。<br>
+    <span class="mut">${S.viewing ? '目前等級：' + TIER[S.tier] : '請先連接錢包'}</span></div>`;
+}
+
+async function tx(el, label, fn) {
+  try {
+    msg(el, label + '：請在錢包確認…', 'info');
+    const t = await fn();
+    msg(el, label + '：已送出，等待上鏈…', 'info');
+    await t.wait();
+    msg(el, label + ' ✔ 完成', 'ok');
+    await refresh();
+  } catch (e) { msg(el, label + ' 失敗：' + (e.shortMessage || e.reason || e.message), 'err'); }
+}
+function needWallet(el) { if (!S.signer) { msg(el, '這個操作需要先連接錢包。', 'err'); return false; } return true; }
+
+/* ---------- tabs ---------- */
+const TABS = ['store', 'vote', 'support', 'lounge', 'verify', 'admin'];
+$('tabs').addEventListener('click', e => {
+  const t = e.target.dataset?.t; if (!t) return;
+  [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  TABS.forEach(x => $('p-' + x).classList.toggle('hide', x !== t));
+});
+
+function renderAll() { renderStore(); renderVote(); renderSupport(); renderLounge(); renderVerify(); renderAdmin(); }
+
+/* ---------- 隱藏版賣場 ---------- */
+async function renderStore() {
+  const el = $('p-store');
+  if (!S.c.drop) { el.innerHTML = '<div class="lock">尚未設定 KicksDrop 地址。</div>'; return; }
+  let n = 0; try { n = Number(await S.c.drop.dropCount()); } catch {}
+  const now = Math.floor(Date.now() / 1000);
+  let html = '', hidden = 0;
+  for (let i = 0; i < n; i++) {
+    const d = await S.c.drop.getDrop(i);
+    const holdersOnly = Number(d.minTier) > 0 && d.publicStart === 0n;
+    if (holdersOnly && S.tier < Number(d.minTier)) { hidden++; continue; }   // 隱藏：沒資格就看不到
+    let start = null, bought = 0;
+    if (S.viewing) {
+      try { start = Number(await S.c.drop.startTimeFor(i, S.viewing)); bought = Number(await S.c.drop.bought(i, S.viewing)); } catch {}
+    }
+    const never = start === null || start > 4e12;
+    const open = !never && now >= start && d.active && d.sold < d.supply;
+    html += `<div class="card"><div class="row"><div style="flex:2">
+      <h2>${esc(d.name)} ${holdersOnly ? '<span class="pill t3">會員限定</span>' : ''}</h2>
+      <div class="mut">價格 ${eth(d.price)} ETH ・ 已預購 ${d.sold}/${d.supply} ・ 每人限 ${d.maxPerWallet} 雙 ・ 最低等級 ${TIER[Number(d.minTier)]}</div>
+      <div class="mut">你的開搶時間：${never ? '（不符資格）' : fmtTime(start)} ・ 你已買 ${bought} 雙</div>
+      <div class="mut">Legend 先 → Pro 晚 ${Number(d.stagger)} 秒 → Rookie 再晚 ${Number(d.stagger)} 秒 → ${Number(d.publicStart) ? '大眾 ' + fmtTime(d.publicStart) : '不對大眾開放'}</div>
+      </div><div>
+      <label>數量</label><input type="number" min="1" value="1" id="q${i}">
+      <div style="margin-top:8px"><button data-buy="${i}" ${open ? '' : 'disabled'}>${open ? '預購' : (d.active ? '尚未開放給你' : '已關閉')}</button></div>
+      <div id="m${i}"></div></div></div></div>`;
+  }
+  if (!html) html = '<div class="lock">目前沒有你可以看到的商品。</div>';
+  if (hidden) html += `<div class="mut">還有 ${hidden} 個商品僅對更高等級會員顯示。</div>`;
+  el.innerHTML = html;
+  el.querySelectorAll('[data-buy]').forEach(b => b.onclick = async () => {
+    const i = Number(b.dataset.buy), m = $('m' + i);
+    if (!needWallet(m)) return;
+    const d = await S.c.drop.getDrop(i), q = BigInt($('q' + i).value || 1);
+    tx(m, '預購', () => S.c.drop.preorder(i, q, { value: d.price * q }));
+  });
+}
+
+/* ---------- 設計投票 / 分潤 ---------- */
+async function eligiblePasses(i, p) {
+  const out = [];
+  if (!S.viewing) return out;
+  for (const ps of S.passes) {
+    const [voted, minted] = await Promise.all([S.c.vote.tokenVoted(i, ps.id), S.c.pass.mintedAt(ps.id)]);
+    if (!voted && minted <= p.snapshot) out.push(ps);
+  }
+  return out;
+}
+async function renderVote() {
+  const el = $('p-vote');
+  if (!S.c.vote) { el.innerHTML = '<div class="lock">尚未設定 KicksVote 地址。</div>'; return; }
+  if (S.tier === 0) { el.innerHTML = gate(1, () => ''); return; }
+  let n = 0; try { n = Number(await S.c.vote.proposalCount()); } catch {}
+  if (!n) { el.innerHTML = '<div class="lock">目前沒有投票提案。</div>'; return; }
+  const now = Math.floor(Date.now() / 1000);
+  let html = '';
+  for (let i = n - 1; i >= 0; i--) {
+    const [p, opts, tallies] = await Promise.all([S.c.vote.getProposal(i), S.c.vote.getOptions(i), S.c.vote.getTallies(i)]);
+    const total = tallies.reduce((a, b) => a + b, 0n);
+    const live = now >= Number(p.start) && now < Number(p.end);
+    const ended = now >= Number(p.end);
+    // 可投票的 Pass：快照前鑄造 + 尚未投過
+    const eligible = await eligiblePasses(i, p);
+    const power = eligible.reduce((a, b) => a + b.tier, 0);
+    const claim = S.viewing ? await S.c.vote.claimable(i, S.viewing) : 0n;
+    html += `<div class="card"><h2>#${i} ${esc(p.title)}</h2>
+      <div class="mut">投票 ${fmtTime(p.start)} → ${fmtTime(p.end)} ・ ${p.finalized ? '已結算，勝出：' + esc(opts[p.winner]) : (ended ? '已截止，待結算' : (live ? '進行中' : '尚未開始'))} ・ 分潤池 ${eth(p.pool)} ETH</div>
+      ${opts.map((o, k) => {
+        const pct = total ? Number(tallies[k] * 100n / total) : 0;
+        return `<div style="margin-top:10px"><label style="margin:0;color:var(--txt)">
+          ${live && eligible.length ? `<input type="radio" name="o${i}" value="${k}" style="width:auto"> ` : ''}${esc(o)}${p.finalized && Number(p.winner) === k ? ' 🏆' : ''}
+          <span class="mut"> — ${tallies[k]} 票權 (${pct}%)</span></label><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+      }).join('')}
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        ${live ? `<button data-vote="${i}" ${eligible.length ? '' : 'disabled'}>用 ${eligible.length} 張 Pass 投票（票權 ${power}）</button>` : ''}
+        ${ended && !p.finalized ? `<button class="ghost" data-fin="${i}">結算</button>` : ''}
+        ${p.finalized ? `<button data-claim="${i}" ${claim > 0n ? '' : 'disabled'}>領取分潤 ${eth(claim)} ETH</button>` : ''}
+      </div><div id="vm${i}"></div></div>`;
+  }
+  el.innerHTML = html;
+  el.querySelectorAll('[data-vote]').forEach(b => b.onclick = async () => {
+    const i = Number(b.dataset.vote), m = $('vm' + i);
+    if (!needWallet(m)) return;
+    const sel = el.querySelector(`input[name=o${i}]:checked`);
+    if (!sel) return msg(m, '請先選一個選項。', 'err');
+    const p = await S.c.vote.getProposal(i);
+    const ids = (await eligiblePasses(i, p)).map(x => x.id);
+    if (!ids.length) return msg(m, '沒有可用的 Pass（已投過，或在提案建立後才取得）。', 'err');
+    tx(m, '投票', () => S.c.vote.vote(i, Number(sel.value), ids));
+  });
+  el.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => { const m = $('vm' + b.dataset.fin); if (needWallet(m)) tx(m, '結算', () => S.c.vote.finalize(b.dataset.fin)); });
+  el.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { const m = $('vm' + b.dataset.claim); if (needWallet(m)) tx(m, '領取分潤', () => S.c.vote.claim(b.dataset.claim)); });
+}
+
+/* ---------- VIP 客服（簽名取得「工單」，不洩漏個資） ---------- */
+function renderSupport() {
+  const el = $('p-support');
+  el.innerHTML = gate(REQ.support, () => `<div class="card">
+    <h2>專屬客服通道（${TIER[REQ.support]}+）</h2>
+    <div class="mut">你的錢包地址就是身分。簽名一則訊息產生「客服工單憑證」，客服端用 <b>店員驗證</b> 即可確認你是持有人，不需要註冊或提供個資。</div>
+    <label>想詢問的問題（不要放個資）</label><textarea id="supTxt" rows="3" placeholder="例如：預購訂單 #12 想更換尺寸"></textarea>
+    <div style="margin-top:10px"><button id="supBtn">簽名並產生工單憑證</button></div>
+    <div id="supOut"></div></div>`);
+  if ($('supBtn')) $('supBtn').onclick = async () => {
+    if (!needWallet($('supOut'))) return;
+    const text = `KicksClub Support\nAddress: ${S.account}\nIssued: ${new Date().toISOString()}\nTopic: ${$('supTxt').value.trim() || '(none)'}`;
+    try {
+      const sig = await S.signer.signMessage(text);
+      const cert = btoa(unescape(encodeURIComponent(JSON.stringify({ kind: 'support', message: text, signature: sig }))));
+      $('supOut').innerHTML = `<div class="msg ok">憑證已產生。把下面這串貼到客服對話（或你的客服系統）：</div><pre id="supCert">${cert}</pre><button class="ghost" id="supCopy">複製</button>`;
+      $('supCopy').onclick = () => navigator.clipboard.writeText(cert);
+    } catch (e) { msg($('supOut'), '簽名失敗：' + (e.shortMessage || e.message), 'err'); }
+  };
+}
+
+/* ---------- VIP 休息室入場券 ---------- */
+function renderLounge() {
+  const el = $('p-lounge');
+  el.innerHTML = gate(REQ.lounge, () => `<div class="card">
+    <h2>實體 VIP 休息室入場券（${TIER[REQ.lounge]}+）</h2>
+    <div class="mut">產生一張 10 分鐘有效的簽名入場券，現場出示給店員（可轉成 QR Code）。入場券由錢包簽名，無法偽造；店員端會即時查鏈上是否仍持有 Pass。</div>
+    <div style="margin-top:10px"><button id="loBtn">產生入場券</button></div><div id="loOut"></div></div>`);
+  if ($('loBtn')) $('loBtn').onclick = async () => {
+    if (!needWallet($('loOut'))) return;
+    const exp = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const nonce = crypto.getRandomValues(new Uint32Array(1))[0].toString(16);
+    const text = `KicksClub Lounge Ticket\nAddress: ${S.account}\nExpires: ${exp}\nNonce: ${nonce}`;
+    try {
+      const sig = await S.signer.signMessage(text);
+      const cert = btoa(unescape(encodeURIComponent(JSON.stringify({ kind: 'lounge', message: text, signature: sig }))));
+      $('loOut').innerHTML = `<div class="msg ok">入場券有效至 ${new Date(exp).toLocaleTimeString()}</div><pre>${cert}</pre><button class="ghost" id="loCopy">複製</button>`;
+      $('loCopy').onclick = () => navigator.clipboard.writeText(cert);
+    } catch (e) { msg($('loOut'), '簽名失敗：' + (e.shortMessage || e.message), 'err'); }
+  };
+}
+
+/* ---------- 店員 / 客服驗證 ---------- */
+function renderVerify() {
+  $('p-verify').innerHTML = `<div class="card"><h2>店員 / 客服驗證工具</h2>
+    <div class="mut">貼上顧客出示的憑證，系統會還原簽名者地址，並直接查詢鏈上是否持有 Pass 與等級。任何人都能驗證，無需顧客個資。</div>
+    <label>憑證</label><textarea id="vfIn" rows="3"></textarea>
+    <div style="margin-top:10px"><button id="vfBtn">驗證</button></div><div id="vfOut"></div></div>`;
+  $('vfBtn').onclick = async () => {
+    const out = $('vfOut');
+    if (!S.c.pass) return msg(out, '請先設定 KicksPass 地址。', 'err');
+    try {
+      const c = JSON.parse(decodeURIComponent(escape(atob($('vfIn').value.trim()))));
+      const signer = ethers.verifyMessage(c.message, c.signature);
+      const claimed = /Address: (0x[0-9a-fA-F]{40})/.exec(c.message)?.[1];
+      if (!claimed || claimed.toLowerCase() !== signer.toLowerCase()) throw new Error('簽名者與憑證內地址不符（偽造）');
+      if (c.kind === 'lounge') {
+        const exp = /Expires: (\S+)/.exec(c.message)?.[1];
+        if (!exp || Date.now() > Date.parse(exp)) throw new Error('入場券已過期');
+      }
+      const tier = Number(await S.c.pass.highestTier(signer));
+      const need = c.kind === 'lounge' ? REQ.lounge : REQ.support;
+      const ok = tier >= need && tier > 0;
+      out.innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${ok ? '✔ 通過' : '✘ 不符資格'}：${esc(signer)} ・ 目前等級 ${TIER[tier]}（需要 ${TIER[need]}+）</div>
+        <pre>${esc(c.message)}</pre>`;
+    } catch (e) { msg(out, '驗證失敗：' + (e.shortMessage || e.message), 'err'); }
+  };
+}
+
+/* ---------- 品牌後台 ---------- */
+function renderAdmin() {
+  const el = $('p-admin');
+  if (!S.isOwner) { el.innerHTML = ''; return; }
+  const dt = s => `<input type="datetime-local" id="${s}">`;
+  el.innerHTML = `
+  <div class="card"><h2>發放 Pass</h2><div class="row">
+    <div><label>收件地址</label><input id="adTo"></div>
+    <div><label>等級</label><select id="adTier"><option value="1">Rookie</option><option value="2">Pro</option><option value="3">Legend</option></select></div></div>
+    <div style="margin-top:10px"><button id="adMint">發放</button></div><div id="adM1"></div></div>
+  <div class="card"><h2>建立預購商品 (KicksDrop)</h2><div class="row">
+    <div><label>名稱</label><input id="dName" value="Kicks x Dunk 聯名款"></div>
+    <div><label>單價 (ETH)</label><input id="dPrice" value="0.001"></div>
+    <div><label>總量</label><input id="dSupply" value="100"></div>
+    <div><label>最低等級（0=公開商品）</label><input id="dMin" value="1"></div>
+    <div><label>每人限購</label><input id="dMax" value="2"></div>
+    <div><label>每級間隔(秒)</label><input id="dStag" value="300"></div></div><div class="row">
+    <div><label>VIP 開搶時間</label>${dt('dVip')}</div>
+    <div><label>大眾開放時間（留空=只限會員，成為隱藏賣場）</label>${dt('dPub')}</div></div>
+    <div style="margin-top:10px"><button id="adDrop">建立</button></div><div id="adM2"></div></div>
+  <div class="card"><h2>建立投票提案 (KicksVote)</h2>
+    <label>標題</label><input id="pTitle" value="下一雙聯名鞋的配色">
+    <label>選項（每行一個，2–8 個）</label><textarea id="pOpts" rows="3">黑金
+白紫
+螢光綠</textarea>
+    <label>結束時間</label>${dt('pEnd')}
+    <div style="margin-top:10px"><button id="adProp">建立（立即開始）</button></div><div id="adM3"></div></div>
+  <div class="card"><h2>存入銷售分潤</h2><div class="row">
+    <div><label>提案編號（需已結算）</label><input id="rId" value="0"></div>
+    <div><label>金額 (ETH)</label><input id="rAmt" value="0.01"></div></div>
+    <div style="margin-top:10px"><button id="adRev">存入</button></div><div id="adM4"></div></div>
+  <div class="card"><h2>提領預購款</h2><div style="margin-top:10px"><button id="adWd">提領到我的錢包</button></div><div id="adM5"></div></div>`;
+  const ts = id => { const v = $(id).value; return v ? BigInt(Math.floor(Date.parse(v) / 1000)) : 0n; };
+  $('adMint').onclick = () => tx($('adM1'), '發放', () => S.c.pass.ownerMint($('adTo').value.trim(), Number($('adTier').value)));
+  $('adDrop').onclick = () => tx($('adM2'), '建立商品', () => S.c.drop.createDrop({
+    name: $('dName').value, price: ethers.parseEther($('dPrice').value), supply: Number($('dSupply').value),
+    minTier: Number($('dMin').value), maxPerWallet: Number($('dMax').value),
+    vipStart: ts('dVip') || BigInt(Math.floor(Date.now() / 1000)), stagger: BigInt($('dStag').value), publicStart: ts('dPub') }));
+  $('adProp').onclick = () => tx($('adM3'), '建立提案', () => S.c.vote.createProposal(
+    $('pTitle').value, $('pOpts').value.split('\n').map(s => s.trim()).filter(Boolean), 0n, ts('pEnd')));
+  $('adRev').onclick = () => tx($('adM4'), '存入分潤', () => S.c.vote.depositRevenue($('rId').value, { value: ethers.parseEther($('rAmt').value) }));
+  $('adWd').onclick = () => tx($('adM5'), '提領', () => S.c.drop.withdraw(S.account));
+}
+
+/* ---------- init ---------- */
+$('connect').onclick = connect;
+$('mintBtn').onclick = () => needWallet($('topMsg')) && tx($('topMsg'), '領取 Pass', () => S.c.pass.publicMint());
+$('peekBtn').onclick = () => {
+  const a = $('peek').value.trim();
+  if (!ethers.isAddress(a)) return msg($('topMsg'), '地址格式不正確。', 'err');
+  S.viewing = ethers.getAddress(a); refresh();
+};
+$('saveCfg').onclick = () => {
+  S.cfg = { pass: $('aPass').value.trim(), drop: $('aDrop').value.trim(), vote: $('aVote').value.trim() };
+  localStorage.setItem('kicks-cfg', JSON.stringify(S.cfg));
+  $('cfgBox').open = false; refresh();
+};
+$('aPass').value = S.cfg.pass || ''; $('aDrop').value = S.cfg.drop || ''; $('aVote').value = S.cfg.vote || '';
+if (S.cfg.pass) $('cfgBox').open = false;
+refresh();
+</script>
+</body>
+</html>
